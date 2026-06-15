@@ -82,7 +82,8 @@ class BookmarkTreeProvider {
                 folderSystem = folderSystem.map((fs) => {
                     if (fs.label === path.basename(filePath)) {
                         let parentName = this.getParentName(fs.resourceUri.path);
-                        // TODO: currently roootdir is just working as root directory.
+                        // using ./ for already existing duplicate file located 
+                        // on root
                         if (this.isInRootDir(parentName)) {
                             parentName = "./";
                         }
@@ -91,7 +92,13 @@ class BookmarkTreeProvider {
                     return fs;
                 });
             }
-            folderSystem.push(new FileSystemObject_1.FileSystemObject(`${path.basename(filePath)}`, file, isDirectory, isDuplicateFile ? this.getParentName(filePath) : undefined));
+            let fileObject = new FileSystemObject_1.FileSystemObject(`${path.basename(filePath)}`, file, isDirectory, isDuplicateFile ? this.getParentName(filePath) : undefined);
+            // using ./ for just added duplicate file located on root
+            const parentName = this.getParentName(fileObject.resourceUri.path);
+            if (isDuplicateFile && this.isInRootDir(parentName)) {
+                fileObject.description = "./";
+            }
+            folderSystem.push(fileObject);
         }
         return folderSystem;
     }
@@ -115,7 +122,15 @@ class BookmarkTreeProvider {
         return path.basename(path.dirname(filePath));
     }
     isInRootDir(fileName) {
-        return "VSCodeExtension" === fileName;
+        const workspaceName = this.getWorkspaceName();
+        if (!workspaceName)
+            return false;
+        if (workspaceName === fileName) {
+            return true;
+        }
+    }
+    getWorkspaceName() {
+        return vscode.workspace.name;
     }
 }
 exports.BookmarkTreeProvider = BookmarkTreeProvider;

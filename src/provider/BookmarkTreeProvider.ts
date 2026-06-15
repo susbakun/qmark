@@ -7,7 +7,7 @@ export class BookmarkTreeProvider
   implements vscode.TreeDataProvider<FileSystemObject>
 {
   public items: vscode.Uri[] = [];
-
+  
   private _onDidChangeTreeData: vscode.EventEmitter<
     FileSystemObject | undefined | null | void
   > = new vscode.EventEmitter<FileSystemObject | undefined | null | void>();
@@ -18,6 +18,7 @@ export class BookmarkTreeProvider
 
   constructor(private context: vscode.ExtensionContext) {
     this.getSettings();
+
     if (this.items.length > 0) this.refresh();
   }
 
@@ -112,7 +113,8 @@ export class BookmarkTreeProvider
         folderSystem = folderSystem.map((fs) => {
           if (fs.label === path.basename(filePath)) {
             let parentName = this.getParentName(fs.resourceUri.path);
-            // TODO: currently roootdir is just working as root directory.
+            // using ./ for already existing duplicate file located 
+            // on root
             if (this.isInRootDir(parentName)) {
               parentName = "./";
             }
@@ -122,14 +124,20 @@ export class BookmarkTreeProvider
         });
       }
 
-      folderSystem.push(
-        new FileSystemObject(
-          `${path.basename(filePath)}`,
-          file,
-          isDirectory,
-          isDuplicateFile ? this.getParentName(filePath) : undefined
-        )
+      let fileObject = new FileSystemObject(
+        `${path.basename(filePath)}`,
+        file,
+        isDirectory,
+        isDuplicateFile ? this.getParentName(filePath) : undefined
       );
+
+      // using ./ for just added duplicate file located on root
+      const parentName = this.getParentName(fileObject.resourceUri.path);
+      if (isDuplicateFile && this.isInRootDir(parentName)) {
+        fileObject.description = "./";
+      }
+
+      folderSystem.push(fileObject);
     }
 
     return folderSystem;
@@ -156,10 +164,21 @@ export class BookmarkTreeProvider
   public isFolder(path: string) {
     return fs.lstatSync(path).isDirectory();
   }
-  public getParentName(filePath: string) {
+  private getParentName(filePath: string) {
     return path.basename(path.dirname(filePath));
   }
-  public isInRootDir(fileName: string) {
-    return "VSCodeExtension" === fileName;
+
+  private isInRootDir(fileName: string) {
+    const workspaceName = this.getWorkspaceName();
+    if (!workspaceName) return false;
+
+    
+    if (workspaceName === fileName) {
+      return true;
+    }
+  }
+
+  private getWorkspaceName() {
+    return vscode.workspace.name;
   }
 }
